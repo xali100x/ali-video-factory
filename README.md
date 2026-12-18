@@ -36,7 +36,7 @@ python3 templates/sanad-question/render.py --batch batches/example.json --id exa
 - تعليق صوتي عربي (edge-tts، صوت سعودي افتراضيًا)، مدة الشرائح تتبع الصوت.
 - الخاتمة: sanad-prometric.pages.dev + سعر التأسيس ٢٩/٧٩ ريال سعودي.
 
-### 🔜 `templates/shorts-generic/` — قالب عام لكل القنوات
+### ✅ `templates/shorts-generic/` — قالب عام لكل القنوات
 9:16، شريحة هوك + ٣–٥ شرائح محتوى + خاتمة، تعليق صوتي بمعامل صوت
 (عربي/إنجليزي) أو ملف صوت جاهز بدل TTS.
 
