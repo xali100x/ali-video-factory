@@ -1,0 +1,86 @@
+name: Render videos
+
+# Public render engine: batch specs are NEVER committed. They are sent
+# AES-256-encrypted (openssl enc -aes-256-cbc -pbkdf2, base64) as a
+# dispatch input and decrypted on the runner with the ARTIFACT_PASSWORD
+# secret. Outputs are uploaded only as AES-256 encrypted 7z archives,
+# because artifacts of a public repo are world-downloadable.
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_enc_b64:
+        description: "Encrypted batch specs (openssl aes-256-cbc pbkdf2, base64)"
+        required: true
+      template:
+        description: "Template folder under templates/"
+        required: true
+        default: "sanad-question"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          BATCH_ENC: ${{ inputs.batch_enc_b64 }}
+          ARTIFACT_PASSWORD: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          printf '%s' "$BATCH_ENC" | base64 -d > /tmp/batch.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/batch.enc \
+            -out /tmp/batch.json -pass env:ARTIFACT_PASSWORD
+          MATRIX=$(python3 -c "import json; print(json.dumps({'include':[{'id':s['id']} for s in json.load(open('/tmp/batch.json'))]}))")
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          rm -f /tmp/batch.enc /tmp/batch.json
+
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install ffmpeg + 7z
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg p7zip-full
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+      - name: Decrypt batch specs
+        env:
+          BATCH_ENC: ${{ inputs.batch_enc_b64 }}
+          ARTIFACT_PASSWORD: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          printf '%s' "$BATCH_ENC" | base64 -d > /tmp/batch.enc
+          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/batch.enc \
+            -out /tmp/batch.json -pass env:ARTIFACT_PASSWORD
+          rm -f /tmp/batch.enc
+      - name: Render ${{ matrix.id }}
+        run: |
+          mkdir -p out
+          python3 "templates/${{ inputs.template }}/render.py" \
+            --batch /tmp/batch.json --id "${{ matrix.id }}" \
+            --out "out/${{ matrix.id }}.mp4"
+          ffprobe -v error -show_entries format=duration,size \
+            -show_entries stream=codec_type,width,height \
+            -of default=noprint_wrappers=1 "out/${{ matrix.id }}.mp4"
+      - name: Encrypt output (AES-256)
+        env:
+          ARTIFACT_PASSWORD: ${{ secrets.ARTIFACT_PASSWORD }}
+        run: |
+          cd out
+          7z a -t7z -mhe=on -p"$ARTIFACT_PASSWORD" \
+            "${{ matrix.id }}.7z" "${{ matrix.id }}.mp4" > /dev/null
+          rm -f "${{ matrix.id }}.mp4" /tmp/batch.json
+          ls -lh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: out/${{ matrix.id }}.7z
+          retention-days: 14
