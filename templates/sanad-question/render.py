@@ -204,9 +204,9 @@ def slide_outro(spec):
     lines = wrap(d, "١٤٥٩ سؤال بشرح وترجمة عربية وتجربة مجانية ٣٠ سؤال",
                  F_AR(52), SW - int(200*SS), rtl=True)
     draw_lines(d, lines, F_AR(52), SW/2, int(830*SS), WHITE, int(82*SS), rtl=True)
-    y = chip(d, "سعر التأسيس ٢٩ ريال سعودي / شهر", SW/2, int(1120*SS),
+    y = chip(d, "سعر التأسيس ٢٩ ريال سعودي شهريًا", SW/2, int(1120*SS),
              fill=(90, 70, 8), txt=(254, 240, 180), size=46)
-    draw_lines(d, ["أو ٧٩ ريال سعودي / ٣ شهور لأول ٥٠ مشترك"],
+    draw_lines(d, ["أو ٧٩ ريال سعودي لثلاثة شهور لأول ٥٠ مشترك"],
                F_AR(44), SW/2, y + int(40*SS), MUTED, int(62*SS), rtl=True)
     draw_lines(d, ["sanad-prometric.pages.dev"], F_EN_B(52), SW/2, int(1420*SS), GOLD, int(70*SS))
     draw_lines(d, ["منصة مستقلة، غير تابعة للهيئة السعودية للتخصصات الصحية"],

@@ -1,21 +1,26 @@
 name: Render videos
 
 # Public render engine: batch specs are NEVER committed. They are sent
-# AES-256-encrypted (openssl enc -aes-256-cbc -pbkdf2, base64) as a
-# dispatch input and decrypted on the runner with the ARTIFACT_PASSWORD
-# secret. Outputs are uploaded only as AES-256 encrypted 7z archives,
-# because artifacts of a public repo are world-downloadable.
+# AES-256-encrypted (openssl enc -aes-256-cbc -pbkdf2 -iter 600000,
+# base64) as a dispatch input and decrypted on the runner with the
+# ARTIFACT_PASSWORD secret. Outputs are uploaded only as AES-256
+# encrypted 7z archives, because artifacts of a public repo are
+# world-downloadable. Job/artifact names use an opaque token
+# (sha1(id)[:8]) so video topics never leak in public metadata.
 
 on:
   workflow_dispatch:
     inputs:
       batch_enc_b64:
-        description: "Encrypted batch specs (openssl aes-256-cbc pbkdf2, base64)"
+        description: "Encrypted batch specs (openssl aes-256-cbc pbkdf2 iter 600000, base64)"
         required: true
       template:
         description: "Template folder under templates/"
         required: true
         default: "sanad-question"
+
+permissions:
+  contents: read
 
 jobs:
   plan:
@@ -29,14 +34,15 @@ jobs:
           ARTIFACT_PASSWORD: ${{ secrets.ARTIFACT_PASSWORD }}
         run: |
           printf '%s' "$BATCH_ENC" | base64 -d > /tmp/batch.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/batch.enc \
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in /tmp/batch.enc \
             -out /tmp/batch.json -pass env:ARTIFACT_PASSWORD
-          MATRIX=$(python3 -c "import json; print(json.dumps({'include':[{'id':s['id']} for s in json.load(open('/tmp/batch.json'))]}))")
+          MATRIX=$(python3 -c "import json,hashlib; print(json.dumps({'include':[{'id':s['id'],'token':hashlib.sha1(s['id'].encode()).hexdigest()[:8]} for s in json.load(open('/tmp/batch.json'))]}))")
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           rm -f /tmp/batch.enc /tmp/batch.json
 
   render:
     needs: plan
+    name: render ${{ matrix.token }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -58,29 +64,34 @@ jobs:
           ARTIFACT_PASSWORD: ${{ secrets.ARTIFACT_PASSWORD }}
         run: |
           printf '%s' "$BATCH_ENC" | base64 -d > /tmp/batch.enc
-          openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/batch.enc \
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in /tmp/batch.enc \
             -out /tmp/batch.json -pass env:ARTIFACT_PASSWORD
           rm -f /tmp/batch.enc
-      - name: Render ${{ matrix.id }}
+      - name: Render video
+        env:
+          VIDEO_ID: ${{ matrix.id }}
+          VIDEO_TOKEN: ${{ matrix.token }}
+          TEMPLATE: ${{ inputs.template }}
         run: |
           mkdir -p out
-          python3 "templates/${{ inputs.template }}/render.py" \
-            --batch /tmp/batch.json --id "${{ matrix.id }}" \
-            --out "out/${{ matrix.id }}.mp4"
+          python3 "templates/$TEMPLATE/render.py" \
+            --batch /tmp/batch.json --id "$VIDEO_ID" \
+            --out "out/$VIDEO_TOKEN.mp4"
           ffprobe -v error -show_entries format=duration,size \
             -show_entries stream=codec_type,width,height \
-            -of default=noprint_wrappers=1 "out/${{ matrix.id }}.mp4"
+            -of default=noprint_wrappers=1 "out/$VIDEO_TOKEN.mp4"
       - name: Encrypt output (AES-256)
         env:
           ARTIFACT_PASSWORD: ${{ secrets.ARTIFACT_PASSWORD }}
+          VIDEO_TOKEN: ${{ matrix.token }}
         run: |
           cd out
           7z a -t7z -mhe=on -p"$ARTIFACT_PASSWORD" \
-            "${{ matrix.id }}.7z" "${{ matrix.id }}.mp4" > /dev/null
-          rm -f "${{ matrix.id }}.mp4" /tmp/batch.json
+            "$VIDEO_TOKEN.7z" "$VIDEO_TOKEN.mp4" > /dev/null
+          rm -f "$VIDEO_TOKEN.mp4" /tmp/batch.json
           ls -lh
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.id }}
-          path: out/${{ matrix.id }}.7z
-          retention-days: 14
+          name: ${{ matrix.token }}
+          path: out/${{ matrix.token }}.7z
+          retention-days: 2

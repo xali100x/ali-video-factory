@@ -14,13 +14,13 @@
    (شكل المثال الوهمي في `batches/example.json`).
 2. شفّر الدفعة بكلمة سر المصنع وأرسلها وقت التشغيل فقط:
    ```bash
-   openssl enc -aes-256-cbc -pbkdf2 -salt -in batch.json -out batch.enc -pass file:PASSWORD_FILE
+   openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in batch.json -out batch.enc -pass file:PASSWORD_FILE
    gh workflow run render.yml -f batch_enc_b64="$(base64 -w0 batch.enc)"
    ```
 3. نزّل الناتج المشفر وفكّه محليًا:
    ```bash
    gh run download <run-id> --dir out/
-   7z x out/<id>/<id>.7z   # يطلب كلمة سر المصنع
+   7z x out/<token>/<token>.7z   # يطلب كلمة سر المصنع
    ```
 
 رندر محلي للتجربة:
@@ -34,7 +34,7 @@ python3 templates/sanad-question/render.py --batch batches/example.json --id exa
 ### ✅ `templates/sanad-question/` — منصة سند (تيك توك @lighthouse.boos)
 - 1080×1920، هوك ← سؤال إنجليزي + ترجمة عربية + خيارات ← إجابة وشرح عربي ← خاتمة سند.
 - تعليق صوتي عربي (edge-tts، صوت سعودي افتراضيًا)، مدة الشرائح تتبع الصوت.
-- الخاتمة: sanad-prometric.pages.dev + سعر التأسيس ٢٩/٧٩ ريال سعودي.
+- الخاتمة: sanad-prometric.pages.dev + سعر التأسيس ٢٩ ريالًا شهريًا أو ٧٩ لثلاثة شهور.
 
 ### ✅ `templates/shorts-generic/` — قالب عام لكل القنوات
 9:16، شريحة هوك + ٣–٥ شرائح محتوى + خاتمة، تعليق صوتي بمعامل صوت
@@ -57,7 +57,13 @@ python3 templates/sanad-question/render.py --batch batches/example.json --id exa
   - الريبو محرك فقط: قوالب وworkflow ووثائق ومثال وهمي.
   - مواصفات الدفعات لا تُحفظ هنا أبدًا؛ تُرسل مشفرة AES-256 وقت
     التشغيل وتُفك على الـrunner بسر `ARTIFACT_PASSWORD`.
-  - الفيديوهات تُرفع مشفرة فقط (7z AES-256 مع تشفير أسماء الملفات).
+  - الفيديوهات تُرفع مشفرة فقط (7z AES-256 مع تشفير أسماء الملفات)،
+    وبقاء artifacts يومان فقط.
+  - أسماء الـjobs والـartifacts رمز مبهم فقط: `token = sha1(id)[:8]`
+    (احسبه محليًا: `python3 -c "import hashlib;print(hashlib.sha1(b'ID').hexdigest()[:8])"`)
+    حتى لا تتسرب موضوعات الفيديوهات في بيانات الريبو العام.
+  - تشفير المواصفات: PBKDF2 بعدد 600000 تكرار (`-iter 600000`) إلزامي
+    في كل إرسال؛ بدونه يفشل فك التشفير على الـrunner.
   - كلمة السر محفوظة عند علي محليًا وكسر Actions فقط، لا في الريبو.
 - ممنوع في الريبو: بنك الأسئلة، أكواد التفعيل، الأسرار والتوكنات،
   أو أي سكربت/محتوى غير منشور.
