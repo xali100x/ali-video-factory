@@ -2,7 +2,7 @@
 """Render one Sanad question video (1080x1920 MP4) from a JSON spec.
 
 Usage:
-  python render.py --batch batches/test-001.json --id test-001 --out out/test-001.mp4
+  python render.py --batch batches/example.json --id example-001 --out out/example-001.mp4
   python render.py --spec spec.json --out out/video.mp4
 
 Spec: {id, domain_ar, question_en, question_ar,
