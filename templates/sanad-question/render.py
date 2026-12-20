@@ -137,7 +137,7 @@ def slide_hook(spec):
     draw_lines(d, ["وش تسوي أول؟"], F_AR_B(52), SW/2, y + int(90*SS), GOLD, int(72*SS), rtl=True)
     lines = wrap(d, spec["hook_ar"], F_HOOK(96), SW - int(160*SS), rtl=True)
     draw_lines(d, lines, F_HOOK(96), SW/2, int(760*SS), WHITE, int(150*SS), rtl=True)
-    draw_lines(d, ["جاوب قبل ما تشوف الحل"], F_AR(46), SW/2, int(1400*SS), MUTED, int(64*SS), rtl=True)
+    draw_lines(d, ["اكتب إجابتك في التعليقات قبل الحل"], F_AR(46), SW/2, int(1400*SS), MUTED, int(64*SS), rtl=True)
     brand(d)
     return img
 
@@ -260,16 +260,14 @@ def run(cmd):
 
 def render(spec, out_path, voice="ar-SA-HamedNeural"):
     slides = [
-        (slide_hook(spec), spec["hook_ar"], 3.0),
+        (slide_hook(spec), spec["hook_ar"], 2.5),
         (slide_question(spec),
-         spec["question_ar"] + ". الخيارات: " +
-         "، ".join(f"{o['letter']}: {o['text_ar'] or o['text_en']}" for o in spec["options"]) +
-         ". وش تختار؟", 6.0),
+         spec["question_ar"] + " وش تختار؟ اكتب إجابتك في التعليقات.", 5.0),
         (slide_answer(spec),
-         f"الإجابة الصحيحة {spec['answer']}. {spec['explanation_ar']}", 5.0),
+         f"الإجابة الصحيحة {spec['answer']}. {spec['explanation_ar']}", 4.0),
         (slide_outro(spec),
-         "تدرّب على منصة سند، ألف وأربعمية وتسعة وخمسين سؤال بشرح وترجمة عربية، "
-         "والتجربة المجانية ثلاثين سؤال. سعر التأسيس تسعة وعشرين ريال سعودي بالشهر.", 5.0),
+         "منصة سند، ألف وأربعمية وتسعة وخمسين سؤال بشرح عربي، تجربة مجانية، "
+         "وسعر التأسيس تسعة وعشرين ريال بالشهر. الرابط في البايو.", 4.0),
     ]
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
