@@ -214,7 +214,7 @@ def slide_outro(spec):
     return img
 
 
-async def tts(text, voice, out_path):
+async def tts(text, voice, out_path, rate="-8%"):
     import os
     import ssl
 
@@ -238,7 +238,7 @@ async def tts(text, voice, out_path):
     last = None
     for attempt in range(3):
         try:
-            await edge_tts.Communicate(text, voice, proxy=proxy).save(str(out_path))
+            await edge_tts.Communicate(text, voice, rate=rate, proxy=proxy).save(str(out_path))
             return
         except Exception as exc:  # transient network/proxy failures
             last = exc
@@ -259,15 +259,20 @@ def run(cmd):
 
 
 def render(spec, out_path, voice="ar-SA-HamedNeural"):
+    voice = spec.get("voice", voice)
+    rate = spec.get("rate", "-8%")
     slides = [
-        (slide_hook(spec), spec["hook_ar"], 2.5),
+        (slide_hook(spec), spec.get("narration_hook", spec["hook_ar"]), 2.5),
         (slide_question(spec),
-         spec["question_ar"] + " وش تختار؟ اكتب إجابتك في التعليقات.", 5.0),
+         spec.get("narration_question",
+                  spec["question_ar"] + " وش تختار؟ اكتب إجابتك بالتعليقات."), 5.0),
         (slide_answer(spec),
-         f"الإجابة الصحيحة {spec['answer']}. {spec['explanation_ar']}", 4.0),
+         spec.get("narration_answer",
+                  f"الإجابة الصح {spec['answer']}. {spec['explanation_ar']}"), 4.0),
         (slide_outro(spec),
-         "منصة سند، ألف وأربعمية وتسعة وخمسين سؤال بشرح عربي، تجربة مجانية، "
-         "وسعر التأسيس تسعة وعشرين ريال بالشهر. الرابط في البايو.", 4.0),
+         spec.get("narration_outro",
+                  "منصة سند. ألف وأربعمية وتسعة وخمسين سؤال بشرح عربي. "
+                  "تجربة مجانية، وسعر التأسيس تسعة وعشرين ريال بالشهر. الرابط بالبايو."), 4.0),
     ]
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -278,7 +283,7 @@ def render(spec, out_path, voice="ar-SA-HamedNeural"):
             png = tmp / f"slide{i}.png"
             img.save(png)
             mp3 = tmp / f"voice{i}.mp3"
-            asyncio.run(tts(narration, voice, mp3))
+            asyncio.run(tts(narration, voice, mp3, rate))
             dur = max(min_dur, probe_duration(mp3) + 0.7)
             frames = int(dur * 30)
             seg = tmp / f"seg{i}.mp4"
