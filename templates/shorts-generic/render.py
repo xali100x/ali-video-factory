@@ -31,7 +31,34 @@ def is_ar(text):
     return any("\u0600" <= c <= "\u06ff" for c in text or "")
 
 
-def text_slide(channel, heading, body, rtl, big=False):
+def draw_visual(d, shape, frac):
+    """Breathing visual below the text: a circle/square that grows and
+    shrinks with the breath, or a bar that fills (inhale) / empties
+    (exhale). frac 0..1. Drawn low on the slide so it never collides
+    with the heading/body text."""
+    cx, cy = SW / 2, int(1520 * SS)
+    teal = (45, 212, 191)
+    if shape == "circle":
+        r = int((90 + 150 * max(0.0, min(1.0, frac))) * SS)
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=teal, width=int(10 * SS))
+        d.ellipse([cx - int(14 * SS), cy - int(14 * SS),
+                   cx + int(14 * SS), cy + int(14 * SS)], fill=teal)
+    elif shape == "square":
+        r = int((110 + 90 * max(0.0, min(1.0, frac))) * SS)
+        d.rectangle([cx - r, cy - r, cx + r, cy + r], outline=teal, width=int(10 * SS))
+        d.ellipse([cx - int(14 * SS), cy - int(14 * SS),
+                   cx + int(14 * SS), cy + int(14 * SS)], fill=(245, 197, 66))
+    elif shape == "bar":
+        w, h = int(700 * SS), int(46 * SS)
+        x0, y0 = cx - w / 2, cy - h / 2
+        d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=h / 2,
+                            outline=teal, width=int(5 * SS))
+        f = max(0.0, min(1.0, frac))
+        if f > 0.02:
+            d.rounded_rectangle([x0, y0, x0 + int(w * f), y0 + h], radius=h / 2, fill=teal)
+
+
+def text_slide(channel, heading, body, rtl, big=False, shape=None, frac=0.5):
     img, d = base.base_slide()
     if channel:
         base.chip(d, channel, SW / 2, int(150 * SS), rtl=rtl)
@@ -52,21 +79,48 @@ def text_slide(channel, heading, body, rtl, big=False):
         lines = base.wrap(d, body, fnt, SW - int(190 * SS), rtl=rtl)
         base.draw_lines(d, lines, fnt, SW / 2, y, (215, 240, 242),
                         int(86 * SS), rtl=rtl)
+    if shape:
+        draw_visual(d, shape, frac)
     return img
 
 
 def build_slides(spec):
     rtl = spec.get("rtl", is_ar(spec.get("hook", "")))
-    slides = [(text_slide(spec.get("channel_ar", ""), spec["hook"], "", rtl, big=True),
-               spec.get("hook_narration", spec["hook"]), 3.0)]
+    silent = bool(spec.get("silent"))
+    hook_min = 4.0 if silent else 3.0
+    slide_min = 5.0 if silent else 4.0
+    outro_min = 4.0 if silent else 3.5
+    hook_shape = spec.get("shape")
+    slides = [(text_slide(spec.get("channel_ar", ""), spec["hook"], "", rtl, big=True,
+                           shape=hook_shape, frac=spec.get("frac", 0.5)),
+               spec.get("hook_narration", spec["hook"]), hook_min)]
     for s in spec.get("slides", [])[:5]:
         slides.append((text_slide(spec.get("channel_ar", ""), s.get("heading", ""),
-                                  s.get("body", ""), rtl),
-                       s.get("narration", s.get("body") or s.get("heading", "")), 4.0))
+                                  s.get("body", ""), rtl,
+                                  shape=s.get("shape", hook_shape),
+                                  frac=s.get("frac", 0.5)),
+                       s.get("narration", s.get("body") or s.get("heading", "")), slide_min))
     if spec.get("outro"):
-        slides.append((text_slide(spec.get("channel_ar", ""), spec["outro"], "", rtl, big=True),
-                       spec.get("outro_narration", spec["outro"]), 3.5))
+        slides.append((text_slide(spec.get("channel_ar", ""), spec["outro"], "", rtl, big=True,
+                                   shape=hook_shape, frac=spec.get("frac", 0.5)),
+                       spec.get("outro_narration", spec["outro"]), outro_min))
+    if spec.get("loop"):
+        # Seamless loop: end on the opening slide so a Short replaying
+        # returns to its start instead of cutting to black.
+        slides.append((text_slide(spec.get("channel_ar", ""), spec["hook"], "", rtl, big=True,
+                                   shape=hook_shape, frac=spec.get("frac", 0.5)),
+                       spec.get("loop_narration", spec["hook"]), 2.0))
     return slides
+
+
+def breath_audio(dur, out_path):
+    """Soft breath-like swell (procedural: filtered pink noise with a
+    slow ~5s amplitude cycle). No voice. Used for silent technique Shorts."""
+    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+           "-i", f"anoisesrc=color=pink:duration={dur:.2f}:amplitude=0.5",
+           "-af", "lowpass=f=400,tremolo=f=0.2:d=0.8,volume=0.35",
+           "-c:a", "libmp3lame", "-ar", "48000", str(out_path)]
+    base.run(cmd)
 
 
 def render(spec, out_path):
@@ -93,6 +147,11 @@ def render(spec, out_path):
                 dur = per
                 audio = whole_audio
                 offset = per * i
+            elif spec.get("silent"):
+                audio = tmp / f"breath{i}.mp3"
+                breath_audio(min_dur + 1.0, audio)
+                dur = min_dur + 1.0
+                offset = 0
             else:
                 audio = tmp / f"voice{i}.mp3"
                 asyncio.run(base.tts(narration, voice, audio))
