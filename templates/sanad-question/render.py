@@ -116,10 +116,19 @@ def brand(d, y=None):
     draw_lines(d, ["sanad-prometric.pages.dev"], F_EN(34), SW/2, y + int(58*SS), MUTED, int(44*SS))
 
 
+def _has_ar(text):
+    return any("\u0600" <= c <= "\u06ff" for c in text or "")
+
+
 def chip(d, text, cx, y, fill=TEAL_DARK, txt=WHITE, size=40, rtl=True):
-    # Latin text needs a Latin font: the Arabic bold font has no Latin
-    # glyphs and renders as tofu boxes.
-    fnt = F_AR_B(size) if rtl else F_EN_B(size)
+    # Pick the font by the text itself, not by the slide direction:
+    # a Latin channel name on an RTL slide still needs a Latin font,
+    # and the Arabic bold font has no Latin glyphs (tofu boxes).
+    # Likewise the Kufi hook font lacks "." under raqm shaping, so
+    # Arabic copy avoids a trailing Latin full stop.
+    use_ar = _has_ar(text)
+    fnt = F_AR_B(size) if use_ar else F_EN_B(size)
+    rtl = rtl and use_ar
     w = text_w(d, text, fnt, rtl=rtl) + int(64*SS)
     h = int(76*SS)
     d.rounded_rectangle([cx-w/2, y, cx+w/2, y+h], radius=h/2, fill=fill,
