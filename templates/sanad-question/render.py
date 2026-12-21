@@ -116,13 +116,15 @@ def brand(d, y=None):
     draw_lines(d, ["sanad-prometric.pages.dev"], F_EN(34), SW/2, y + int(58*SS), MUTED, int(44*SS))
 
 
-def chip(d, text, cx, y, fill=TEAL_DARK, txt=WHITE, size=40):
-    fnt = F_AR_B(size)
-    w = text_w(d, text, fnt, rtl=True) + int(64*SS)
+def chip(d, text, cx, y, fill=TEAL_DARK, txt=WHITE, size=40, rtl=True):
+    # Latin text needs a Latin font: the Arabic bold font has no Latin
+    # glyphs and renders as tofu boxes.
+    fnt = F_AR_B(size) if rtl else F_EN_B(size)
+    w = text_w(d, text, fnt, rtl=rtl) + int(64*SS)
     h = int(76*SS)
     d.rounded_rectangle([cx-w/2, y, cx+w/2, y+h], radius=h/2, fill=fill,
                         outline=TEAL, width=int(3*SS))
-    draw_lines(d, [text], fnt, cx, y + int(12*SS), txt, int(52*SS), rtl=True)
+    draw_lines(d, [text], fnt, cx, y + int(12*SS), txt, int(52*SS), rtl=rtl)
     return y + h
 
 

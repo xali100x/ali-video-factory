@@ -34,10 +34,15 @@ def is_ar(text):
 def text_slide(channel, heading, body, rtl, big=False):
     img, d = base.base_slide()
     if channel:
-        base.chip(d, channel, SW / 2, int(150 * SS))
+        base.chip(d, channel, SW / 2, int(150 * SS), rtl=rtl)
     y = int(560 * SS) if big else int(480 * SS)
     if heading:
-        fnt = base.F_HOOK(96) if big else base.F_HOOK(72)
+        # Arabic hook font (NotoKufiArabic) has no Latin glyphs: English
+        # headings rendered as tofu boxes. Use a Latin bold font for LTR.
+        if rtl:
+            fnt = base.F_HOOK(96) if big else base.F_HOOK(72)
+        else:
+            fnt = base.F_EN_B(96) if big else base.F_EN_B(72)
         lines = base.wrap(d, heading, fnt, SW - int(160 * SS), rtl=rtl)
         y = base.draw_lines(d, lines, fnt, SW / 2, y, base.WHITE,
                             int(140 * SS) if big else int(104 * SS), rtl=rtl)
