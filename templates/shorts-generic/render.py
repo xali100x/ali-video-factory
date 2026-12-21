@@ -91,7 +91,8 @@ def build_slides(spec):
     slide_min = 5.0 if silent else 4.0
     outro_min = 4.0 if silent else 3.5
     hook_shape = spec.get("shape")
-    slides = [(text_slide(spec.get("channel_ar", ""), spec["hook"], "", rtl, big=True,
+    slides = [(text_slide(spec.get("channel_ar", ""), spec["hook"],
+                           spec.get("hook_body", ""), rtl, big=True,
                            shape=hook_shape, frac=spec.get("frac", 0.5)),
                spec.get("hook_narration", spec["hook"]), hook_min)]
     for s in spec.get("slides", [])[:5]:
