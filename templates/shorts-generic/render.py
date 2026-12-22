@@ -84,7 +84,7 @@ def text_slide(channel, heading, body, rtl, big=False, shape=None, frac=0.5):
     return img
 
 
-def story_slide(channel, heading, body, scene, stage=0.0, big=False):
+def story_slide(channel, heading, body, scene, stage=0.0, big=False, rtl=False):
     """Warm storybook slide: plum-to-amber gradient, flat illustrated
     scene (button/jar/mirror/train) in the lower half, big text above.
     stage 0..1 progresses the scene (clock hands, coin fill, grey hair,
@@ -175,22 +175,96 @@ def story_slide(channel, heading, body, scene, stage=0.0, big=False):
         d.ellipse([kx-kr, ky-kr, kx+kr, ky+kr], fill=cream, outline=gold, width=int(8*SS))
         ang = (0.9 + stage*0.2) * 2 * math.pi
         d.line([kx, ky, kx+int(70*SS*math.sin(ang)), ky-int(70*SS*math.cos(ang))], fill=(60, 40, 60), width=int(10*SS))
+    elif scene == "rain":
+        # cloud + rain streaks; puddle grows and sun peeks out with stage
+        import random as _r
+        for (ox, oy, r) in [(-260, 0, 190), (0, -70, 240), (260, 0, 190)]:
+            d.ellipse([cx+int((ox-r)*SS), int((1080+oy-r//2)*SS),
+                       cx+int((ox+r)*SS), int((1080+oy+r//2)*SS)], fill=(92, 84, 120))
+        rng3 = _r.Random(5)
+        for _ in range(int(30 + 70*stage)):
+            x = rng3.randrange(int(120*SS), SW-int(120*SS))
+            y0 = rng3.randrange(int(1180*SS), int(1620*SS))
+            d.line([x, y0, x-int(26*SS), y0+int(90*SS)], fill=(150, 200, 235), width=int(7*SS))
+        pw = int((220 + 420*stage)*SS)
+        d.ellipse([cx-pw, int(1700*SS), cx+pw, int(1830*SS)], fill=(90, 140, 190))
+        if stage > 0.55:
+            sx, sy, sr = int(880*SS), int(920*SS), int(95*SS)
+            d.ellipse([sx-sr, sy-sr, sx+sr, sy+sr], fill=(250, 214, 120))
+    elif scene == "market":
+        # stall awning + counter + big price tag that grows with stage
+        for i in range(6):
+            x0 = cx + int((-480+i*160)*SS)
+            col = red if i % 2 == 0 else cream
+            d.polygon([(x0, int(1150*SS)), (x0+int(160*SS), int(1150*SS)),
+                       (x0+int(190*SS), int(1030*SS)), (x0-int(30*SS), int(1030*SS))], fill=col)
+        d.rectangle([cx-int(430*SS), int(1500*SS), cx+int(430*SS), int(1760*SS)], fill=(96, 62, 48))
+        d.rectangle([cx-int(470*SS), int(1450*SS), cx+int(470*SS), int(1520*SS)], fill=(126, 84, 60))
+        tr = int((150 + 110*stage)*SS)
+        tx, ty = cx, int(1290*SS)
+        d.ellipse([tx-tr, ty-tr, tx+tr, ty+tr], fill=gold, outline=cream, width=int(9*SS))
+        d.ellipse([tx-int(26*SS), ty-tr+int(36*SS), tx+int(26*SS), ty-tr+int(88*SS)],
+                  outline=(120, 80, 20), width=int(8*SS))
+        for i, wdt in enumerate((0.55, 0.4)):
+            yy = ty + int((i*70-20)*SS)
+            d.line([tx-int(tr*wdt), yy, tx+int(tr*wdt), yy], fill=(120, 80, 20), width=int(14*SS))
+    elif scene == "pit":
+        # well ring on the right; pit on the left deepens with stage
+        wx, wy = cx+int(300*SS), int(1560*SS)
+        d.ellipse([wx-int(210*SS), wy-int(90*SS), wx+int(210*SS), wy+int(90*SS)], fill=(120, 116, 130))
+        d.ellipse([wx-int(150*SS), wy-int(58*SS), wx+int(150*SS), wy+int(58*SS)], fill=(30, 44, 66))
+        d.rectangle([wx-int(215*SS), wy, wx+int(215*SS), wy+int(190*SS)], fill=(104, 100, 116))
+        px, py = cx-int(290*SS), int(1620*SS)
+        pr = int((120 + 170*stage)*SS)
+        d.ellipse([px-pr, py-int(pr*0.42), px+pr, py+int(pr*0.42)], fill=(16, 10, 20))
+        d.ellipse([px-pr, py-int(pr*0.42), px+pr, py+int(pr*0.42)],
+                  outline=(150, 104, 66), width=int(10*SS))
+        # shovel stuck in a dirt mound between pit and well
+        d.ellipse([cx-int(190*SS), int(1720*SS), cx+int(60*SS), int(1880*SS)], fill=(120, 84, 54))
+        d.line([cx-int(60*SS), int(1740*SS), cx+int(90*SS), int(1420*SS)],
+               fill=(160, 116, 70), width=int(20*SS))
+        d.polygon([(cx+int(90*SS), int(1420*SS)), (cx+int(190*SS), int(1360*SS)),
+                   (cx+int(150*SS), int(1480*SS))], fill=(170, 176, 186))
+    elif scene == "clock":
+        # tall clock; hands sweep and pendulum swings with stage
+        import math
+        d.rounded_rectangle([cx-int(250*SS), int(900*SS), cx+int(250*SS), int(1820*SS)],
+                            radius=int(60*SS), fill=(92, 58, 40), outline=gold, width=int(8*SS))
+        kx, ky, kr = cx, int(1180*SS), int(195*SS)
+        d.ellipse([kx-kr, ky-kr, kx+kr, ky+kr], fill=cream, outline=gold, width=int(12*SS))
+        for a in range(12):
+            ang = a * math.pi / 6
+            d.ellipse([kx+int((kr-34*SS)*math.sin(ang))-5*SS, ky-int((kr-34*SS)*math.cos(ang))-5*SS,
+                       kx+int((kr-34*SS)*math.sin(ang))+5*SS, ky-int((kr-34*SS)*math.cos(ang))+5*SS],
+                      fill=(90, 60, 40))
+        ang = stage * 6 * math.pi
+        d.line([kx, ky, kx+int(130*SS*math.sin(ang)), ky-int(130*SS*math.cos(ang))],
+               fill=(60, 40, 60), width=int(14*SS))
+        d.line([kx, ky, kx+int(88*SS*math.sin(ang/12)), ky-int(88*SS*math.cos(ang/12))],
+               fill=(60, 40, 60), width=int(18*SS))
+        swing = math.sin(stage * 4 * math.pi) * 90
+        bx, by = cx+int(swing*SS), int(1660*SS)
+        d.line([cx, int(1430*SS), bx, by], fill=gold, width=int(10*SS))
+        d.ellipse([bx-int(58*SS), by-int(58*SS), bx+int(58*SS), by+int(58*SS)], fill=gold)
     if channel:
-        base.chip(d, channel, SW/2, int(130*SS), rtl=False)
+        base.chip(d, channel, SW/2, int(130*SS), rtl=rtl)
     y = int(300*SS)
     if heading:
-        fnt = base.F_EN_B(84) if big else base.F_EN_B(68)
-        lines = base.wrap(d, heading, fnt, SW - int(150*SS))
+        if rtl:
+            fnt = base.F_HOOK(84) if big else base.F_HOOK(68)
+        else:
+            fnt = base.F_EN_B(84) if big else base.F_EN_B(68)
+        lines = base.wrap(d, heading, fnt, SW - int(150*SS), rtl=rtl)
         # soft shadow for readability over the scene
         base.draw_lines(d, lines, fnt, SW/2+int(4*SS), y+int(4*SS), (20, 12, 28),
-                        int(118*SS) if big else int(96*SS))
+                        int(118*SS) if big else int(96*SS), rtl=rtl)
         y = base.draw_lines(d, lines, fnt, SW/2, y, base.WHITE,
-                            int(118*SS) if big else int(96*SS))
+                            int(118*SS) if big else int(96*SS), rtl=rtl)
         y += int(36*SS)
     if body:
-        fnt = base.F_EN(48)
-        lines = base.wrap(d, body, fnt, SW - int(190*SS))
-        base.draw_lines(d, lines, fnt, SW/2, y, (255, 232, 200), int(78*SS))
+        fnt = base.F_AR(50) if rtl else base.F_EN(48)
+        lines = base.wrap(d, body, fnt, SW - int(190*SS), rtl=rtl)
+        base.draw_lines(d, lines, fnt, SW/2, y, (255, 232, 200), int(82*SS), rtl=rtl)
     return img
 
 
@@ -205,7 +279,7 @@ def build_slides(spec):
     def mk(heading, body, big=False, stage=0.0, shape=None, frac=0.5):
         if scene:
             return story_slide(spec.get("channel_ar", ""), heading, body,
-                               scene, stage=stage, big=big)
+                               scene, stage=stage, big=big, rtl=rtl)
         return text_slide(spec.get("channel_ar", ""), heading, body, rtl,
                           big=big, shape=shape, frac=frac)
     slides = [(mk(spec["hook"], spec.get("hook_body", ""), big=True,
@@ -225,8 +299,9 @@ def build_slides(spec):
     if spec.get("loop"):
         # Seamless loop: end on the opening slide so a Short replaying
         # returns to its start instead of cutting to black.
-        slides.append((text_slide(spec.get("channel_ar", ""), spec["hook"], "", rtl, big=True,
-                                   shape=hook_shape, frac=spec.get("frac", 0.5)),
+        slides.append((mk(spec["hook"], "", big=True,
+                          stage=spec.get("stage", 0.15), shape=hook_shape,
+                          frac=spec.get("frac", 0.5)),
                        spec.get("loop_narration", spec["hook"]), 2.0))
     return slides
 
