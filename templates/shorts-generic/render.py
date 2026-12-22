@@ -84,6 +84,116 @@ def text_slide(channel, heading, body, rtl, big=False, shape=None, frac=0.5):
     return img
 
 
+def story_slide(channel, heading, body, scene, stage=0.0, big=False):
+    """Warm storybook slide: plum-to-amber gradient, flat illustrated
+    scene (button/jar/mirror/train) in the lower half, big text above.
+    stage 0..1 progresses the scene (clock hands, coin fill, grey hair,
+    train position) so a sequence of slides tells the story."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (SW, SH), (38, 24, 54))
+    d = ImageDraw.Draw(img, "RGBA")
+    top, bot = (38, 24, 54), (110, 52, 34)
+    for y in range(SH):
+        t = y / SH
+        d.line([(0, y), (SW, y)], fill=tuple(int(top[i] + (bot[i]-top[i])*t) for i in range(3)))
+    # stars + moon
+    import random
+    rng = random.Random(7)
+    for _ in range(70):
+        x, y = rng.randrange(SW), rng.randrange(int(900*SS))
+        r = rng.choice([2, 3, 4]) * SS
+        d.ellipse([x-r, y-r, x+r, y+r], fill=(255, 240, 200, 160))
+    mx, my, mr = int(945*SS), int(235*SS), int(68*SS)
+    d.ellipse([mx-mr, my-mr, mx+mr, my+mr], fill=(250, 220, 150))
+    d.ellipse([mx-mr+int(55*SS), my-mr-int(20*SS), mx+mr+int(55*SS), my+mr-int(20*SS)], fill=(52, 32, 58))
+    # hills / ground
+    d.ellipse([-int(400*SS), int(1580*SS), int(700*SS), int(2050*SS)], fill=(44, 30, 52))
+    d.ellipse([int(420*SS), int(1650*SS), int(1500*SS), int(2100*SS)], fill=(58, 36, 48))
+    cx = SW // 2
+    gold, cream, red = (245, 197, 66), (255, 243, 214), (214, 69, 65)
+    if scene == "button":
+        # pedestal + glowing button + clock whose hands turn with stage
+        d.rectangle([cx-int(200*SS), int(1500*SS), cx+int(200*SS), int(1720*SS)], fill=(70, 46, 66))
+        d.rectangle([cx-int(260*SS), int(1460*SS), cx+int(260*SS), int(1520*SS)], fill=(92, 60, 84))
+        br = int(150*SS)
+        d.ellipse([cx-br, int(1395*SS)-br//2, cx+br, int(1395*SS)+br//2], fill=red, outline=gold, width=int(8*SS))
+        d.ellipse([cx-br//2, int(1360*SS), cx+br//3, int(1405*SS)], fill=(240, 120, 110))
+        import math
+        kx, ky, kr = cx, int(980*SS), int(150*SS)
+        d.ellipse([kx-kr, ky-kr, kx+kr, ky+kr], fill=cream, outline=gold, width=int(10*SS))
+        for a in range(12):
+            ang = a * math.pi / 6
+            d.ellipse([kx+int((kr-28*SS)*math.sin(ang))-4*SS, ky-int((kr-28*SS)*math.cos(ang))-4*SS,
+                       kx+int((kr-28*SS)*math.sin(ang))+4*SS, ky-int((kr-28*SS)*math.cos(ang))+4*SS], fill=(90, 60, 40))
+        ang = stage * 4 * math.pi
+        d.line([kx, ky, kx+int(95*SS*math.sin(ang)), ky-int(95*SS*math.cos(ang))], fill=(60, 40, 60), width=int(12*SS))
+        d.line([kx, ky, kx+int(65*SS*math.sin(ang/12)), ky-int(65*SS*math.cos(ang/12))], fill=(60, 40, 60), width=int(16*SS))
+    elif scene == "jar":
+        jx0, jx1, jy0, jy1 = cx-int(240*SS), cx+int(240*SS), int(1050*SS), int(1750*SS)
+        fill_h = int((jy1-jy0-60*SS) * max(0.05, min(1.0, stage)))
+        d.rounded_rectangle([jx0+int(18*SS), jy1-fill_h, jx1-int(18*SS), jy1-int(18*SS)], radius=int(50*SS), fill=(232, 164, 60))
+        import random as _r
+        rng2 = _r.Random(11)
+        for _ in range(int(60*stage)+4):
+            x = rng2.randrange(jx0+int(50*SS), jx1-int(50*SS))
+            y = rng2.randrange(jy1-fill_h+int(20*SS), jy1-int(50*SS)) if fill_h > 90*SS else jy1-int(60*SS)
+            r = int(26*SS)
+            d.ellipse([x-r, y-r, x+r, y+r], fill=gold, outline=(180, 120, 30), width=int(4*SS))
+        d.rounded_rectangle([jx0, jy0, jx1, jy1], radius=int(70*SS), outline=cream, width=int(10*SS))
+        d.rectangle([jx0-int(30*SS), jy0-int(60*SS), jx1+int(30*SS), jy0], fill=(120, 80, 90))
+        if stage > 0.8:  # crack
+            pts = [(cx-int(60*SS), jy0+int(80*SS)), (cx+int(30*SS), jy0+int(260*SS)),
+                   (cx-int(80*SS), jy0+int(430*SS)), (cx+int(50*SS), jy0+int(620*SS))]
+            d.line(pts, fill=(255, 255, 255), width=int(7*SS))
+    elif scene == "mirror":
+        mx2, my2 = cx, int(1350*SS)
+        d.ellipse([mx2-int(300*SS), my2-int(430*SS), mx2+int(300*SS), my2+int(430*SS)], fill=gold)
+        d.ellipse([mx2-int(255*SS), my2-int(385*SS), mx2+int(255*SS), my2+int(385*SS)], fill=(196, 222, 235))
+        # reflected head + shoulders; grey hair grows with stage
+        d.ellipse([mx2-int(110*SS), my2-int(190*SS), mx2+int(110*SS), my2+int(30*SS)], fill=(238, 195, 160))
+        hair = (90, 70, 60) if stage < 0.5 else (200, 200, 205)
+        d.pieslice([mx2-int(115*SS), my2-int(215*SS), mx2+int(115*SS), my2-int(35*SS)], 180, 360, fill=hair)
+        d.pieslice([mx2-int(210*SS), my2+int(40*SS), mx2+int(210*SS), my2+int(420*SS)], 180, 360, fill=(70, 90, 130))
+        d.rectangle([mx2-int(40*SS), my2+int(430*SS), mx2+int(40*SS), my2+int(560*SS)], fill=gold)
+    elif scene == "train":
+        # tracks + train sliding in with stage, station clock
+        ty = int(1450*SS)
+        d.line([0, ty+int(300*SS), SW, ty+int(300*SS)], fill=(30, 22, 36), width=int(14*SS))
+        for i in range(9):
+            x = int(i*140*SS)
+            d.line([x, ty+int(270*SS), x-int(60*SS), ty+int(340*SS)], fill=(90, 60, 50), width=int(12*SS))
+        tx = int(-500*SS + stage * 900*SS)
+        d.rounded_rectangle([tx, ty-int(260*SS), tx+int(760*SS), ty+int(220*SS)], radius=int(60*SS), fill=(46, 110, 120))
+        d.rectangle([tx, ty+int(60*SS), tx+int(760*SS), ty+int(120*SS)], fill=gold)
+        for i in range(4):
+            wx = tx + int((60+i*175)*SS)
+            d.rounded_rectangle([wx, ty-int(190*SS), wx+int(120*SS), ty-int(40*SS)], radius=int(24*SS), fill=(255, 230, 170))
+        for wx in (tx+int(130*SS), tx+int(600*SS)):
+            d.ellipse([wx-int(70*SS), ty+int(180*SS), wx+int(70*SS), ty+int(320*SS)], fill=(35, 28, 40), outline=cream, width=int(6*SS))
+        import math
+        kx, ky, kr = int(870*SS), int(980*SS), int(110*SS)
+        d.ellipse([kx-kr, ky-kr, kx+kr, ky+kr], fill=cream, outline=gold, width=int(8*SS))
+        ang = (0.9 + stage*0.2) * 2 * math.pi
+        d.line([kx, ky, kx+int(70*SS*math.sin(ang)), ky-int(70*SS*math.cos(ang))], fill=(60, 40, 60), width=int(10*SS))
+    if channel:
+        base.chip(d, channel, SW/2, int(130*SS), rtl=False)
+    y = int(300*SS)
+    if heading:
+        fnt = base.F_EN_B(84) if big else base.F_EN_B(68)
+        lines = base.wrap(d, heading, fnt, SW - int(150*SS))
+        # soft shadow for readability over the scene
+        base.draw_lines(d, lines, fnt, SW/2+int(4*SS), y+int(4*SS), (20, 12, 28),
+                        int(118*SS) if big else int(96*SS))
+        y = base.draw_lines(d, lines, fnt, SW/2, y, base.WHITE,
+                            int(118*SS) if big else int(96*SS))
+        y += int(36*SS)
+    if body:
+        fnt = base.F_EN(48)
+        lines = base.wrap(d, body, fnt, SW - int(190*SS))
+        base.draw_lines(d, lines, fnt, SW/2, y, (255, 232, 200), int(78*SS))
+    return img
+
+
 def build_slides(spec):
     rtl = spec.get("rtl", is_ar(spec.get("hook", "")))
     silent = bool(spec.get("silent"))
@@ -91,19 +201,26 @@ def build_slides(spec):
     slide_min = 5.0 if silent else 4.0
     outro_min = 4.0 if silent else 3.5
     hook_shape = spec.get("shape")
-    slides = [(text_slide(spec.get("channel_ar", ""), spec["hook"],
-                           spec.get("hook_body", ""), rtl, big=True,
-                           shape=hook_shape, frac=spec.get("frac", 0.5)),
+    scene = spec.get("scene")
+    def mk(heading, body, big=False, stage=0.0, shape=None, frac=0.5):
+        if scene:
+            return story_slide(spec.get("channel_ar", ""), heading, body,
+                               scene, stage=stage, big=big)
+        return text_slide(spec.get("channel_ar", ""), heading, body, rtl,
+                          big=big, shape=shape, frac=frac)
+    slides = [(mk(spec["hook"], spec.get("hook_body", ""), big=True,
+                  stage=spec.get("stage", 0.15), shape=hook_shape,
+                  frac=spec.get("frac", 0.5)),
                spec.get("hook_narration", spec["hook"]), hook_min)]
     for s in spec.get("slides", [])[:5]:
-        slides.append((text_slide(spec.get("channel_ar", ""), s.get("heading", ""),
-                                  s.get("body", ""), rtl,
-                                  shape=s.get("shape", hook_shape),
-                                  frac=s.get("frac", 0.5)),
+        slides.append((mk(s.get("heading", ""), s.get("body", ""),
+                          stage=s.get("stage", 0.5),
+                          shape=s.get("shape", hook_shape),
+                          frac=s.get("frac", 0.5)),
                        s.get("narration", s.get("body") or s.get("heading", "")), slide_min))
     if spec.get("outro"):
-        slides.append((text_slide(spec.get("channel_ar", ""), spec["outro"], "", rtl, big=True,
-                                   shape=hook_shape, frac=spec.get("frac", 0.5)),
+        slides.append((mk(spec["outro"], "", big=True, stage=1.0,
+                          shape=hook_shape, frac=spec.get("frac", 0.5)),
                        spec.get("outro_narration", spec["outro"]), outro_min))
     if spec.get("loop"):
         # Seamless loop: end on the opening slide so a Short replaying
