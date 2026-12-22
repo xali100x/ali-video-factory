@@ -347,7 +347,8 @@ def render(spec, out_path):
                 offset = 0
             else:
                 audio = tmp / f"voice{i}.mp3"
-                asyncio.run(base.tts(narration, voice, audio))
+                asyncio.run(base.tts(narration, voice, audio,
+                                     rate=spec.get("rate", "-8%")))
                 dur = max(min_dur, base.probe_duration(audio) + 0.7)
                 offset = 0
             frames = int(dur * 30)
